@@ -69,7 +69,7 @@ def columns(text: str) -> int:
 
 def _atoms(line: str, indent: int = INDENT) -> list[str]:
     """Split a line into what no row may cut: each run of blanks as its mark, each other glyph."""
-    lead = re.match(rf" {{0,{indent}}}(?!\s)", line)
+    lead = re.match(rf" {{0,{indent}}}(?! )", line)
     at = lead.end() if lead else 0
     atoms = list(line[:at])
     for run in SPACE_RUN.finditer(line, at):
@@ -82,8 +82,8 @@ def _atoms(line: str, indent: int = INDENT) -> list[str]:
 def spaces_shown(line: str, indent: int = INDENT) -> str:
     """Show each run of 3 or more blank characters as a mark naming its length.
 
-    A leading run of up to indent spaces stays, so an indented list still reads. Display only: the
-    text sent is never changed.
+    A leading run of up to indent spaces stays, so an indented list still reads, and the blanks
+    after it are counted apart. Display only: the text sent is never changed.
     """
     return "".join(_atoms(line, indent))
 

@@ -21,8 +21,14 @@ class TestSpaces(unittest.TestCase):
     def test_a_deeper_indent_is_marked(self) -> None:
         self.assertEqual(a.spaces_shown(" " * 40 + "approved"), "\u27e840 spaces\u27e9approved")
 
-    def test_an_indent_that_goes_on_in_other_blanks_is_marked_whole(self) -> None:
-        self.assertEqual(a.spaces_shown(" " * 8 + "\u3000\u3000x"), "\u27e810 spaces\u27e9x")
+    def test_other_blanks_after_an_indent_are_counted_apart(self) -> None:
+        for typed, shown in (
+            (" \u00a0\u00a0item", " \u00a0\u00a0item"),  # as a web page pastes an indent
+            ("        \u3000\u3000x", "        \u3000\u3000x"),
+            ("        \u3000\u3000\u3000x", "        \u27e83 spaces\u27e9x"),
+        ):
+            with self.subTest(typed=ascii(typed)):
+                self.assertEqual(a.spaces_shown(typed), shown)
 
     def test_no_break_spaces_count_as_blank(self) -> None:
         self.assertEqual(a.spaces_shown("a\u00a0\u00a0\u00a0b"), "a\u27e83 spaces\u27e9b")
