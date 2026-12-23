@@ -83,6 +83,7 @@ class TestFields(unittest.TestCase):
             ("a   b", "a run of 3 or more spaces, which can push words onto a line of their own"),
             ("=?x?q?a?=", "an encoded word (=?charset?...?=), which a mail client shows decoded"),
             ("&#8212;", "an HTML character reference, which an HTML transport shows decoded"),
+            ("<b>", "an HTML tag or comment, which an HTML transport does not show as written"),
             (a.RULE, "the card's rule glyphs"),
             (
                 "______",

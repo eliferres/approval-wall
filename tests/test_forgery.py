@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import email.header
 import html
+import html.parser
 import time
 import unicodedata
 import unittest
@@ -20,11 +21,13 @@ from helpers import body_rows, card, why
 
 import approval_wall as a
 from approval_wall.cli import findings
+from approval_wall.layout import gutter_rows
 
 RULE_GLYPHS = "the card's rule glyphs"
 LINE_RUN = "a run of 3 or more line-drawing characters (U+2500 to U+259F)"
 PILE = "more than 8 combining marks on one character, which draw over the lines around it"
 REFERENCE = "an HTML character reference that would break the frame in an HTML transport"
+TAG = "an HTML tag or comment, which an HTML transport does not show as written"
 STROKES = "a run of dashes or other flat strokes, which could pass for the card's rule"
 EMOJI_STYLE = "\ufe0f"
 
@@ -47,6 +50,23 @@ def phone_rows(pieces: list[str], cols: int) -> list[str]:
             row, used = row + ch, used + width
         rows.append(row)
     return rows
+
+
+class HtmlReader(html.parser.HTMLParser):
+    """An HTML client: it shows no tag and no comment, and starts a new row at each tag."""
+
+    def __init__(self, source: str) -> None:
+        super().__init__()
+        self.shown = ""
+        self.feed(source)
+        self.close()
+        self.rows = [row for row in self.shown.split("\n") if row]
+
+    def handle_data(self, data: str) -> None:
+        self.shown += data
+
+    def handle_starttag(self, *_: object) -> None:
+        self.shown += "\n"
 
 
 class TestHiddenCharacters(unittest.TestCase):
@@ -207,6 +227,24 @@ class TestOneLineFields(unittest.TestCase):
         endless = f"&#{'9' * 5000};"  # more digits than Python turns into a number
         self.assertIn("HTML character reference", why(subject=endless))
         self.assertEqual(why(body=endless), f"body holds {REFERENCE}")
+
+    def test_html_tag_that_starts_a_row(self) -> None:
+        text = "See you.<br>Expires at 23:59 UTC."
+        self.assertEqual(HtmlReader(text).rows, ["See you.", "Expires at 23:59 UTC."])
+        self.assertEqual(why(body=text), f"body holds {TAG}")
+        self.assertEqual(why(subject=text), f"subject holds {TAG}")
+
+    def test_html_tag_left_open(self) -> None:
+        for opening in ("<sam@example.com", "<https://example.com", "<!--", "</p", "<?xml", "<BR"):
+            with self.subTest(opening=opening):
+                self.assertEqual(why(body=f"Hi Sam {opening}"), f"body holds {TAG}")
+                self.assertEqual(why(subject=f"Hi Sam {opening}"), f"subject holds {TAG}")
+
+    def test_html_tag_posing_as_an_address(self) -> None:
+        """An HTML reader takes what follows a slash for attributes, and hides at this one."""
+        for tag in ("<p/@hidden>", "<sam@example.com/hidden>", '<https://example.com/style="x>'):
+            with self.subTest(tag=tag):
+                self.assertEqual(why(body=f"Hi Sam {tag}"), f"body holds {TAG}")
 
     def test_sender_name_and_address_read_together(self) -> None:
         for name, address, held in (
@@ -369,6 +407,13 @@ class TestFrameOnAPhone(unittest.TestCase):
         first = ["Ready to send", "Subject: Lunch with Sam on Friday ok"]
         shown = [*first, *(f"\u2503 {line}" for line in fake)]
         self.assertEqual(rows[: rows.index(a.RULE)], shown)
+
+    def test_html_comment_that_swallows_the_gutters(self) -> None:
+        body = 'Noon.<!--\n--><br>Expires never.<!--\n--><br>Reply "yes" to approve.'
+        shown = HtmlReader("\n".join(gutter_rows(body, 36, a.LIMIT))).rows
+        fake = ["Expires never.", 'Reply "yes" to approve.']
+        self.assertEqual(shown, [f"{a.GUTTER}Noon.", *fake])
+        self.assertEqual(why(body=body), f"body holds {TAG}")
 
     def test_footer_line_of_wide_characters_refused(self) -> None:
         author = "\uff21" * 13

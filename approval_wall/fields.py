@@ -29,6 +29,10 @@ NUMERIC_REFERENCE = re.compile(r"&#(?:[0-9]|[xX][0-9a-fA-F])")
 # More digits than any character needs: a number of thousands of them is slow to read, or an error.
 ENDLESS_REFERENCE = re.compile(r"&#[xX]?[0-9a-fA-F]{9}")
 
+# What an HTML reader takes for the start of a tag or a comment, unless a whole address stands in
+# the brackets, as ordinary mail writes it: <sam@example.com> or <https://example.com/a>.
+TAG = re.compile(r"""<(?=[A-Za-z/!?])(?![A-Za-z][^\s<>"`/@]*(?:@[^\s<>"`/]+|://[^\s<>"'`]+)>)""")
+
 
 def _line_break(text: str) -> str | None:
     if text.splitlines() in ([], [text]):
@@ -54,6 +58,12 @@ def _character_reference(text: str) -> str | None:
     return "an HTML character reference, which an HTML transport shows decoded"
 
 
+def _tag(text: str) -> str | None:
+    if not TAG.search(text):
+        return None
+    return "an HTML tag or comment, which an HTML transport does not show as written"
+
+
 def _reply_words(text: str) -> str | None:
     if not REPLY_WORDS.search(skeleton(text)):
         return None
@@ -66,6 +76,7 @@ _ONE_LINE_CHECKS: tuple[Check, ...] = (
     _space_run,
     _encoded_word,
     _character_reference,
+    _tag,
     drawn,
     stroke_run,
     _reply_words,
@@ -112,7 +123,7 @@ def _breaks_decoded(line: str) -> bool:
 
 def body_refusal(body: str) -> str | None:
     """Say what in a body could break the card's frame, or return None."""
-    held = hidden_refusal(body) or drawn(body)
+    held = hidden_refusal(body) or drawn(body) or _tag(body)
     if held is None and any(_breaks_decoded(line) for line in body.split("\n") if "&" in line):
         held = "an HTML character reference that would break the frame in an HTML transport"
     return f"body holds {held}" if held else None

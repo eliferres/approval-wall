@@ -38,7 +38,21 @@ class TestOrdinaryText(unittest.TestCase):
         self.assert_passes("issue #12", "C# or F#", "C\u266f minor")
 
     def test_arrows_and_double_hyphens(self) -> None:
-        self.assert_passes("a -> b <- c", "on -- off", "x<!y")
+        self.assert_passes("a -> b <- c", "on -- off")
+        self.assertIsNone(a.refusal("x<!y"))
+
+    def test_angle_brackets(self) -> None:
+        self.assert_passes(
+            "a < b and c > d", "5<6", "I <3 you", "a <> b", "x << 2", "<-", "5 << a", "<", "a <"
+        )
+
+    def test_addresses_in_angle_brackets(self) -> None:
+        self.assert_passes(
+            "Dana Reyes <dana@example.com>",
+            "Pat <pat.o'neil+id=5@mail.example.co.uk>, Sam <sam@example.com>",
+            "Click here<https://example.com/a?b=c&d=e#f>",
+            "<mailto:sam@example.com>",
+        )
 
     def test_yes_no_and_send_in_a_sentence(self) -> None:
         self.assert_passes(
