@@ -115,13 +115,21 @@ class TestFields(unittest.TestCase):
         self.assertIn("wider than the card's width", why(id="3f9a1c0b2d4e6f"))
         self.assertEqual(why(id="3f9a1c0b2d4e", expires="x" * 27), "")
 
-    def test_a_long_subject_still_renders_with_the_frame_whole(self) -> None:
+    def test_a_long_head_line_wraps_with_its_other_rows_behind_the_gutter(self) -> None:
         subject = "Deposit for the venue, the caterer and the band, due Friday"
-        sent = card(subject=subject)
-        self.assertTrue(sent.is_whole())
-        lines = sent.render()[0].split("\n")
-        self.assertEqual(lines[1], f"Subject: {subject}")
-        self.assertLessEqual(max(map(len, lines[lines.index(a.RULE) :])), 36)
+        sent = card(title="Ready to send to all " + "x" * 20, sender="d" * 40, subject=subject)
+        head = [
+            "Ready to send to all",
+            f"{a.GUTTER}{'x' * 20}",
+            f"From: {'d' * 30}",
+            f"{a.GUTTER}{'d' * 10}",
+            "Subject: Deposit for the venue, the",
+            f"{a.GUTTER}caterer and the band, due Friday",
+            a.RULE,
+        ]
+        self.assertEqual(sent.head(), head)
+        self.assertEqual(sent.render()[0].split("\n")[: len(head)], head)
+        self.assertEqual(card(subject=subject, width=68).head()[1], f"Subject: {subject}")
 
     def test_a_tab_in_the_body_is_refused(self) -> None:
         self.assertEqual(why(body="a\tb"), "body holds hidden or control characters (U+0009)")
@@ -161,6 +169,16 @@ class TestCut(unittest.TestCase):
     def test_a_run_with_no_space_is_cut_hard_at_the_width(self) -> None:
         rows = body_rows(card(body="x" * 80, width=30, expires="soon").render())
         self.assertEqual([len(row) - len(a.GUTTER) for row in rows], [28, 28, 24])
+
+    def test_a_row_is_full_at_the_width_and_at_the_limit(self) -> None:
+        for size, width, limit in ((34, 36, a.LIMIT), (117, 1000, 120)):
+            with self.subTest(size=size):
+                whole, over = (
+                    body_rows(card(body="x" * n, width=width).render(limit))
+                    for n in (size, size + 1)
+                )
+                self.assertEqual(whole, [a.GUTTER + "x" * size])
+                self.assertEqual(over, [a.GUTTER + "x" * size, f"{a.GUTTER}x"])
 
     def test_no_body_text_is_lost_in_the_cut(self) -> None:
         body = "".join(chr(0x41 + n % 26) for n in range(5000))

@@ -1,12 +1,14 @@
 """How a card's text is laid out: measured, wrapped behind the gutter and packed into pieces.
 
 A long line that wraps on the phone starts its next row flush left, where it could stand as a line
-of the card's own. So every body line is wrapped to the card's width first and every row gets the
-gutter. The pieces are cut on UTF-16 units, the unit Telegram and JavaScript count in.
+of the card's own. So every line is wrapped to the card's width first, and every row starts with the
+gutter, but for the first one of a head line, which starts with the card's own label. The pieces are
+cut on UTF-16 units, the unit Telegram and JavaScript count in.
 """
 
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from bisect import bisect_right
@@ -76,26 +78,30 @@ def spaces_shown(line: str, indent: int = INDENT) -> str:
     return "".join(_atoms(line, indent))
 
 
-def _wrapped(atoms: list[str], width: int, limit: int) -> Iterator[str]:
-    """Yield the rows of one line, each at most width columns and limit units.
+def wrapped(line: str, opening: str, width: int, limit: float = math.inf) -> Iterator[str]:
+    """Yield the rows of one line, each at most width columns and limit units, its start included.
 
-    A row ends at the last blank that fits, which is dropped, or where it is full if it has none.
-    Every atom must fit a row by itself.
+    The first row starts with the opening and every other one with the gutter. A row ends at the
+    last blank that fits, which is dropped, or where it is full if it has none. Every atom must fit
+    a row by itself.
     """
+    atoms = _atoms(line)
     column = list(accumulate(map(columns, atoms), initial=0))  # columns ahead of each atom
     unit = list(accumulate(map(units, atoms), initial=0))
     start = 0
     while True:
         full = min(
-            bisect_right(column, column[start] + width), bisect_right(unit, unit[start] + limit)
+            bisect_right(column, column[start] + width - columns(opening)),
+            bisect_right(unit, unit[start] + limit - units(opening)),
         )
         end = full - 1  # the first atom that does not fit
         if end == len(atoms):
             break
         blank = next((at for at in range(end, start, -1) if atoms[at] in BREAKS), None)
-        yield "".join(atoms[start : end if blank is None else blank])
+        yield opening + "".join(atoms[start : end if blank is None else blank])
         start = end if blank is None else blank + 1
-    yield "".join(atoms[start:])
+        opening = GUTTER
+    yield opening + "".join(atoms[start:])
 
 
 def gutter_rows(body: str, width: int, limit: int) -> Iterator[str]:
@@ -104,8 +110,7 @@ def gutter_rows(body: str, width: int, limit: int) -> Iterator[str]:
     A row takes at most width columns and limit units, the gutter's own included.
     """
     for line in body.split("\n"):
-        for row in _wrapped(_atoms(line), width - columns(GUTTER), limit - units(GUTTER)):
-            yield GUTTER + row
+        yield from wrapped(line, GUTTER, width, limit)
 
 
 def pack(blocks: Iterable[str], limit: int) -> list[str]:

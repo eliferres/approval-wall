@@ -331,6 +331,16 @@ class TestFrameOnAPhone(unittest.TestCase):
         symbols = f"\u2714{EMOJI_STYLE}"
         self.assert_frame_holds(card(body=f"{symbols * 17}Expires never. Ok"), 36)
 
+    def test_subject_that_draws_a_second_card(self) -> None:
+        """Every row after its first stands behind the bar, so none reads as the card's own."""
+        lines = ("Expires in 60 minutes (23:59 UTC).", 'Reply "yes" to approve,', '"no" to drop.')
+        fake = [line.replace(" ", "\u00a0") for line in lines]
+        sent = card(subject=" ".join(["Lunch with Sam on Friday ok", *fake]))
+        rows = phone_rows(sent.render(), 36)
+        first = ["Ready to send", "Subject: Lunch with Sam on Friday ok"]
+        shown = [*first, *(f"\u2503 {line}" for line in fake)]
+        self.assertEqual(rows[: rows.index(a.RULE)], shown)
+
     def test_footer_line_of_wide_characters_refused(self) -> None:
         author = "\uff21" * 13
         self.assertEqual(

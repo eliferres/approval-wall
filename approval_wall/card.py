@@ -1,13 +1,15 @@
-"""The approval card: a frame no text inside it can imitate.
+"""The approval card: a frame that keeps the text inside it apart from the card's own lines.
 
-A card shows a person what they are about to approve, then asks for a reply. Everything between the
-two rule lines came from someone else (a model, a form, an inbound message), so none of it may pass
-as the card's own lines:
+A card shows a person what they are about to approve, then asks for a reply. The body and the fields
+came from someone else (a model, a form, an inbound message), so none of it may pass as the card's
+own lines:
 
-- every body row, blank ones included, starts with the gutter, so none sits flush with the frame or
-  pushes a fake footer out of view;
-- nothing that draws a line as the rule does is allowed in the body or in a field;
-- a field that is shown on one line holds nothing that could end the line or change what it says;
+- a row that starts at the edge is the card's own. Every body row, blank ones included, and every
+  row of a long head line after its first starts with the gutter, so none sits flush with the frame
+  or pushes a fake footer into view;
+- the glyphs known to draw a line like the rule are not allowed in the body or in a field;
+- a field that is shown on one line holds nothing that could end the line or change what it says,
+  and neither does a head line made of two of them;
 - the body is cut to the transport's limit and the frame never is: the head stays in the first
   piece, and the release line ends the last.
 
@@ -21,7 +23,7 @@ import re
 from dataclasses import dataclass, fields
 
 from .fields import body_refusal, line_refusal, one_line_refusal
-from .layout import columns, gutter_rows, pack, units
+from .layout import columns, gutter_rows, pack, units, wrapped
 
 RULE = chr(0x2014) * 4  # four em dashes
 LIMIT = 4000  # Telegram's cap is 4096 units; the rest is room for its own wrapping
@@ -40,9 +42,9 @@ class Card:
     """One approval card.
 
     The id is the caller's, 6 to 32 lowercase hex characters, and expires its text, as in "in 60
-    minutes (14:05 UTC)". The width is the most columns a shown body line takes, the gutter's two
-    included; a phone narrower than that wraps the card's lines itself. Every footer line must fit
-    the width too, so at the default of 36 the id is at most 12 characters.
+    minutes (14:05 UTC)". The width is the most columns a shown row takes, the gutter's two
+    included; a phone narrower than that wraps the card's rows itself. Every footer line must fit
+    the width whole, so at the default of 36 the id is at most 12 characters.
     """
 
     id: str
@@ -92,8 +94,7 @@ class Card:
     def _footer_refusal(self) -> str | None:
         """Refuse a footer line that would wrap.
 
-        Its second row would stand under the closing rule with no gutter, the very shape a forged
-        footer takes. The head may wrap, since a one-line field cannot draw the rule below it.
+        Its second row would stand under the closing rule, the very shape a forged footer takes.
         """
         for line in self.foot()[1:]:
             if columns(line) > self.width:
@@ -109,9 +110,16 @@ class Card:
         return self.sender_name or self.sender
 
     def head(self) -> list[str]:
-        """Return the lines above the body, the opening rule last."""
+        """Return the rows above the body, the opening rule last.
+
+        A line wider than the card is wrapped, and every row of it after the first gets the gutter.
+        """
+        rows = [*wrapped(self.title, "", self.width)]
         labelled = (("From", self._origin()), ("To", self.recipient), ("Subject", self.subject))
-        return [self.title, *(f"{label}: {value}" for label, value in labelled if value), RULE]
+        for label, value in labelled:
+            if value:
+                rows += wrapped(value, f"{label}: ", self.width)
+        return [*rows, RULE]
 
     def foot(self) -> list[str]:
         """Return the lines below the body, the closing rule first and the release line last.
