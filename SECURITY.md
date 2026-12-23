@@ -21,5 +21,5 @@ Model text must reach the notes file only through `Entry.text`. Anything that wr
 ## Out of scope
 
 - A look-alike letter outside the table that makes `reads_as` miss a phrase. The table is short by design and the README says so; the frame and the entry grammar are the defence. A look-alike that also defeats the frame or the grammar is in scope.
-- What else the README names under Limitations: a flat line drawn behind the gutter with a glyph outside the lists, a row that a proportional font makes too wide, and a card sent as HTML without escaping.
+- What else the README names under Limitations: a flat line drawn behind the gutter with a glyph outside the lists, a row that a font draws wider than it counts, a reply that right-to-left letters or a Markdown link make up on screen, and a card sent as HTML without escaping.
 - What this package is not: an approval system (ids, expiry, delivery and acting on a reply are the caller's) or a sandbox for a model.

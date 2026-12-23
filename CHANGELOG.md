@@ -8,14 +8,14 @@ All notable changes to this project are documented in this file. The format is b
 
 - A body or a field with more than eight combining marks on one character is refused. The marks draw over the lines above and below, the reply lines included.
 - A body is refused when it holds an HTML character reference that would break the frame once an HTML transport decodes it, such as `&#10;`. No row cuts a numeric reference in two, since the first part would decode to another character.
-- A body or a field is refused when it holds what an HTML reader takes for a tag or a comment: `<` before a letter, `/`, `!` or `?`. A complete address in angle brackets passes.
+- A body or a field is refused when it holds what an HTML reader takes for a tag or a comment: `<` before a letter, `/`, `!` or `?`. A mail or web address in angle brackets passes.
 - A run of flat strokes in a one-line field is refused, since it reads as the card's rule: four or more low lines, minus signs, letters such as U+3161 and the like, or eight or more hyphens. `______` in a subject is one. A body may still hold them, behind its gutter.
 - Type hints ship with the package (`py.typed`).
 
 ### Changed
 
 - A title, a sender, a recipient or a subject wider than the card is wrapped to its width, and every row after the first gets the gutter. Before, the line was sent whole and the phone wrapped it, so a long subject could show a second card above the real one. `Card.head()` returns the rows as they are shown.
-- Checking a large text is about ten times faster. Rendering a card is about one and a half times faster, and more than ten times when every line fits the card as it is. Time grows in step with the size of the text, also for a text with a finding on every line or with thousands of different hidden characters.
+- Checking a large text is four to ten times faster. Rendering a long body is faster too, by about half for prose and by more when its lines fit the card as they are. A short card with every field set takes 0.05 ms longer, for the checks above. Time grows in step with the size of the text, also for a text with a finding on every line or with thousands of different hidden characters.
 
 ### Fixed
 
