@@ -91,7 +91,8 @@ def skeleton(text: str) -> str:
     # small one like n; and after it, for the capitals the table leaves out.
     text = unicodedata.normalize("NFKD", text.translate(CONFUSABLES))
     text = text.translate({ord(ch): _legible(ch) for ch in set(text)})
-    return text.translate(CONFUSABLES).casefold().translate(CONFUSABLES)
+    text = text.translate(CONFUSABLES).casefold().translate(CONFUSABLES)
+    return unicodedata.normalize("NFC", text)  # puts a Korean syllable together again
 
 
 def _line_shape(shape: str) -> str | None:

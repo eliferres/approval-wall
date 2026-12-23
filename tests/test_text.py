@@ -25,6 +25,9 @@ class TestSkeleton(unittest.TestCase):
     def test_a_hidden_blank_still_parts_two_words(self) -> None:
         self.assertEqual(a.skeleton("approval\tgranted\u2028now"), "approval granted now")
 
+    def test_a_korean_word_stays_in_syllables(self) -> None:
+        self.assertEqual(a.skeleton("\ud55c\uae00 A"), "\ud55c\uae00 a")
+
     def test_every_table_entry_folds_to_its_latin_letter(self) -> None:
         for code, latin in a.CONFUSABLES.items():
             with self.subTest(code=hex(code)):
@@ -55,6 +58,11 @@ class TestReadsAs(unittest.TestCase):
             a.reads_as("PAID 40 in full", [paid]), "a protected phrase (paid 40 in full)"
         )
         self.assertIsNone(a.reads_as("paid in full", [paid]))
+        approved = "\uc2b9\uc778"
+        self.assertEqual(
+            a.reads_as(f"{approved} \ud655\uc778", [re.compile(approved)]),
+            f"a protected phrase ({approved})",
+        )
 
     def test_a_phrase_in_lookalikes_is_still_the_phrase(self) -> None:
         self.assertIsNotNone(a.reads_as("\u0430pprov\u0430l granted", ["approval granted"]))
