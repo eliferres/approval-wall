@@ -84,6 +84,10 @@ class TestFields(unittest.TestCase):
             ("=?x?q?a?=", "an encoded word (=?charset?...?=), which a mail client shows decoded"),
             ("&#8212;", "an HTML character reference, which an HTML transport shows decoded"),
             (a.RULE, "the card's rule glyphs"),
+            (
+                "______",
+                "a run of dashes or other flat strokes, which could pass for the card's rule",
+            ),
             ("yes 3f9a1c", "the card's own reply words (yes, no or send and an id)"),
         ):
             with self.subTest(value=ascii(value)):

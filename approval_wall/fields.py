@@ -1,7 +1,8 @@
 """What a card refuses in its one-line fields and in its body.
 
-A one-line field may hold nothing that ends its line, or that says something else once a client
-decodes it. A body has its gutter, so it is checked only for what could break the frame.
+A one-line field may hold nothing that ends its line, that draws one like the card's rule, or that
+says something else once a client decodes it. A body has its gutter, so it is checked only for what
+could break the frame.
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ import re
 from collections.abc import Callable
 
 from .characters import hidden_refusal
-from .ink import drawn
+from .ink import drawn, stroke_run
 from .layout import SPACE_RUN, spaces_shown
 from .text import REPLY_WORDS, skeleton
 
@@ -66,6 +67,7 @@ _ONE_LINE_CHECKS: tuple[Check, ...] = (
     _encoded_word,
     _character_reference,
     drawn,
+    stroke_run,
     _reply_words,
 )
 # What would break the frame if a body line turned into it on the way to the phone.

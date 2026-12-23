@@ -57,10 +57,26 @@ class TestOrdinaryText(unittest.TestCase):
             "one\u2009\u2014\u2009two\u2009\u2014\u2009three",
             "2019\u20132021, pages 3\u20135",
             "none \u2013\u2013",
-            "Signed: ______",
             "-----",
+            "\u2010\u2010\u2010\u2010\u2010",
+            "\u2011\u2011\u2011\u2011\u2011",
             "=====",
         )
+
+    def test_a_blank_to_fill_in(self) -> None:
+        self.assertEqual(why(body="Signed: ______  Date: __/__/____"), "")
+        self.assert_passes("Signed: ___", "snake_case_name", "__init__.py", "--:--")
+
+    def test_words_with_letters_that_are_one_stroke(self) -> None:
+        self.assert_passes(
+            "\u3161\u3161",  # a frown in a Korean chat
+            "\u3059\u3054\u30fc\u30fc\u30fc\u3044",  # Japanese, three long marks in a row
+            "\u4e00\u4e00",  # Chinese, one by one
+            "\u0639\u0640\u0640\u0640\u0640\u0640\u0627\u062c\u0644",  # Arabic, stretched
+        )
+
+    def test_a_field_of_one_short_drawing(self) -> None:
+        self.assert_passes("(\uffe3\u30fc\uffe3)", "-_-", "\u00af\\_(\u30c4)_/\u00af")
 
     def test_a_few_line_drawing_characters(self) -> None:
         self.assert_passes("\u2514\u2500 item", "\u2588\u2588 40%", "\u25ac")

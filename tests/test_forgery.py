@@ -25,6 +25,7 @@ RULE_GLYPHS = "the card's rule glyphs"
 LINE_RUN = "a run of 3 or more line-drawing characters (U+2500 to U+259F)"
 PILE = "more than 8 combining marks on one character, which draw over the lines around it"
 REFERENCE = "an HTML character reference that would break the frame in an HTML transport"
+STROKES = "a run of dashes or other flat strokes, which could pass for the card's rule"
 EMOJI_STYLE = "\ufe0f"
 
 
@@ -286,6 +287,34 @@ class TestFakeRules(unittest.TestCase):
     def test_rule_of_strokes_over_blanks(self) -> None:
         self.assert_refused(" \u0336" * 20)
         self.assert_refused("\u00a0\u0335" * 20)
+
+    def assert_field_refused(self, *drawings: str) -> None:
+        """A run of strokes is refused in a field; in a body it stays behind the gutter."""
+        for drawing in drawings:
+            with self.subTest(drawing=ascii(drawing[:12])):
+                self.assertEqual(why(subject=f"Deposit {drawing}"), f"subject holds {STROKES}")
+                self.assertEqual(why(body=drawing), "")
+
+    def test_field_with_a_run_of_letters_that_are_one_stroke(self) -> None:
+        self.assert_field_refused("\u3161" * 4, "\u30fc" * 4, "\u4e00" * 4, "\uff70" * 4)
+
+    def test_field_with_a_run_of_low_lines(self) -> None:
+        self.assert_field_refused("______", "\uff3f" * 4, "\u2017" * 4, "\u203e" * 4, "\ufe4d" * 4)
+
+    def test_field_with_a_run_of_minus_signs_or_hyphens(self) -> None:
+        self.assert_field_refused("\u2212" * 4, "\uff0d" * 4, "-" * 8, "\u2010" * 8, "\u0640" * 8)
+
+    def test_field_with_a_run_of_other_flat_signs(self) -> None:
+        self.assert_field_refused("\u23b5" * 4, "\u23de" * 4, "\ufe47" * 4, "\u23e4" * 4)
+        self.assert_field_refused("\u02cd" * 8, "\u02c9" * 8, "\u2043" * 8, "\ufe73" * 8)
+
+    def test_field_with_strokes_parted_by_another_sign(self) -> None:
+        for sign in ("-", " ", "\u2005", "\u1680", "\u00b7", "\u2011", "\u2212"):
+            self.assert_field_refused(f"\u2014{sign}" * 4)
+        self.assert_field_refused("- " * 8, "\u2500 \u2212 \u2500 \u2212")
+
+    def test_field_with_lines_drawn_over_and_under_blanks(self) -> None:
+        self.assert_field_refused("\u00a0\u0332" * 12, "\u00a0\u0305" * 12)
 
     def test_pile_of_combining_marks(self) -> None:
         self.assert_refused("a" + "\u0301" * 200, PILE)
