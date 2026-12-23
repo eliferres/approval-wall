@@ -58,7 +58,7 @@ Line 2 of that file reads "broker approval" on screen, with a byte-order mark be
 
 The skeleton is what a reader takes a text to say: NFKC, hidden characters dropped, accents dropped, look-alike letters folded to Latin, case folded.
 
-`tests/test_forgery.py` holds 83 named tests, one per attack that beat or probed an earlier version of these rules, and `tests/test_ordinary_text.py` holds the ordinary text that still has to pass beside each. The attacks:
+`tests/test_forgery.py` holds 84 named tests, one per attack that beat or probed an earlier version of these rules, and `tests/test_ordinary_text.py` holds the ordinary text that still has to pass beside each. The attacks:
 
 - **Hidden characters:** the byte-order mark, the word joiner, the soft hyphen, the zero-width space and joiner, the line and paragraph separators, next line, the Mongolian vowel separator, the Arabic letter mark, a tag character, invisible times, private use in planes 15 and 16, variation selectors in both blocks, U+FE0F after a letter and twice after a symbol, a right-to-left override, a lone surrogate, the object replacement character, the blank Braille pattern, the musical null notehead, an Egyptian blank, a format character newer than Python's tables and code points that are never characters.
 - **Disguised words:** Cyrillic look-alikes, look-alike capitals, a fullwidth `#`, a header after a line separator, a tab inside a phrase, a comment marker and reply words in markdown emphasis.

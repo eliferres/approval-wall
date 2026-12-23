@@ -45,6 +45,10 @@ class TestMeasures(unittest.TestCase):
             ("\u2714\ufe0f", 2),
             ("\u2714\ufe0f\u2714\ufe0f ok", 7),
             ("\U0001f600", 2),
+            ("\ufdfd", 13),
+            ("\ufdfa\ufd40", 10),
+            ("\U0001242b", 9),
+            ("\u0633\u0644\u0627\u0645", 4),
         ):
             with self.subTest(text=ascii(text)):
                 self.assertEqual(columns(text), count)

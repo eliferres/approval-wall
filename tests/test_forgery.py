@@ -30,20 +30,21 @@ REFERENCE = "an HTML character reference that would break the frame in an HTML t
 TAG = "an HTML tag or comment, which an HTML transport does not show as written"
 STROKES = "a run of dashes or other flat strokes, which could pass for the card's rule"
 EMOJI_STYLE = "\ufe0f"
+BASMALA = "\ufdfd"  # one character that Geeza Pro draws 6.5 em wide, as wide as 13 digits
 
 
 def phone_rows(pieces: list[str], cols: int) -> list[str]:
     """The rows a phone cols columns wide shows.
 
     Each line is cut hard at the width. A wide or fullwidth character and a symbol in emoji style
-    take two columns, the left-to-right mark and the emoji style itself none.
+    take two columns, the basmala 13, the left-to-right mark and the emoji style itself none.
     """
     rows = []
     for line in "\n".join(pieces).replace("\u200e", "").split("\n"):
         row, used = "", 0
         for ch, after in zip(line, [*line[1:], ""]):
             wide = unicodedata.east_asian_width(ch) in ("W", "F") or after == EMOJI_STYLE
-            width = 0 if ch == EMOJI_STYLE else 2 if wide else 1
+            width = 13 if ch == BASMALA else 0 if ch == EMOJI_STYLE else 2 if wide else 1
             if used + width > cols:
                 rows.append(row)
                 row, used = "", 0
@@ -397,6 +398,9 @@ class TestFrameOnAPhone(unittest.TestCase):
     def test_emoji_style_symbols_shown_at_36_columns(self) -> None:
         symbols = f"\u2714{EMOJI_STYLE}"
         self.assert_frame_holds(card(body=f"{symbols * 17}Expires never. Ok"), 36)
+
+    def test_very_wide_sign_shown_at_36_columns(self) -> None:
+        self.assert_frame_holds(card(body=f"{BASMALA * 2} Expires at 23:59 UTC."), 36)
 
     def test_subject_that_draws_a_second_card(self) -> None:
         """Every row after its first stands behind the bar, so none reads as the card's own."""

@@ -31,6 +31,14 @@ BREAKS = (" ", chr(0x3000))  # a row may end at a space or an ideographic space
 # reference, which an HTML transport reads as another character once it is cut short.
 _GLYPH = re.compile(rf"&#[xX]?[0-9a-fA-F]{{1,8}};?|.{EMOJI_STYLE}?", re.DOTALL)
 
+# Signs that fonts draw far wider than the column a terminal gives them: the first and last of each
+# range, and the columns, of about half an em, that its widest one takes in the fonts of macOS.
+_VERY_WIDE = (
+    (0xFDFD, 0xFDFD, 13),  # a whole sentence, the longest of the Arabic ligatures
+    (0xFD40, 0xFDFF, 5),  # the others that stand for three letters or for whole words
+    (0x12000, 0x1254F, 9),  # cuneiform
+)
+
 
 def units(text: str) -> int:
     """Count a text in UTF-16 code units: two for a character outside the BMP."""
@@ -44,15 +52,17 @@ def _glyph_columns(glyph: str) -> int:
     ch = glyph[0]
     if unicodedata.combining(ch) or unicodedata.category(ch) in (*MARKS, "Cf"):
         return 0
-    emoji = glyph.endswith(EMOJI_STYLE)
-    return 2 if emoji or unicodedata.east_asian_width(ch) in ("W", "F") else 1
+    double = glyph.endswith(EMOJI_STYLE) or unicodedata.east_asian_width(ch) in ("W", "F")
+    usual = 2 if double else 1
+    return next((wide for first, last, wide in _VERY_WIDE if first <= ord(ch) <= last), usual)
 
 
 def columns(text: str) -> int:
-    """Count the terminal columns a text takes.
+    """Count the columns a text takes.
 
     A wide or fullwidth character (East Asian width W or F) and a symbol in emoji style take two, a
-    combining mark or a format character none, and anything else one.
+    combining mark or a format character none, a sign fonts draw very wide 5 to 13, and anything
+    else one.
     """
     return sum(map(_glyph_columns, _GLYPH.findall(text)))
 
