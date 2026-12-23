@@ -7,12 +7,13 @@ import io
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from helpers import run_tool
+from helpers import ROOT, run_tool
 
 import approval_wall as a
 from approval_wall.cli import findings
@@ -166,6 +167,26 @@ class TestNoVerdict(CliCase):
         with open(writer, "w", encoding="utf-8") as closed:
             done = run_tool("render", self.write_card(), stdout=closed)
         self.assert_no_verdict(done, "cannot write the output: [Errno 32] Broken pipe")
+
+    def run_with(self, closed: str, *args: str) -> subprocess.CompletedProcess[str]:
+        """Run the command line from a shell that closes a stream first."""
+        return subprocess.run(
+            ["sh", "-c", f'exec "$@" {closed}', "sh", sys.executable, "-m", "approval_wall", *args],
+            cwd=ROOT,
+            capture_output=True,
+            encoding="utf-8",
+            check=False,
+        )
+
+    def test_an_output_closed_before_the_start(self) -> None:
+        done = self.run_with(">&-", "render", self.write_card())
+        self.assert_no_verdict(done, "cannot write the output: it is closed")
+        clean = self.run_with(">&-", "check", self.write("ok.txt", "fine\n"))
+        self.assertEqual((clean.returncode, clean.stderr), (0, ""))
+
+    def test_an_error_output_closed_before_the_start(self) -> None:
+        done = self.run_with("2>&-", "check", str(self.folder / "missing.txt"))
+        self.assertEqual((done.returncode, done.stdout), (2, ""))
 
     def test_a_bug_ends_in_one_line_too(self) -> None:
         shown = io.StringIO()

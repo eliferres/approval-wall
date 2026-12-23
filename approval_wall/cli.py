@@ -74,6 +74,8 @@ def _read(path: str) -> str:
 
 def _print(text: str) -> None:
     """Print the output whole, or not at all when it cannot be encoded."""
+    if sys.stdout is None:  # closed before the start; print() would say nothing and go on
+        raise UsageError("cannot write the output: it is closed")
     try:
         print(text, flush=True)
     except (OSError, UnicodeEncodeError) as error:
@@ -160,7 +162,8 @@ def _limit(value: str) -> int:
 
 def _stop(message: str) -> NoReturn:
     """Say in one line on stderr why there is no verdict, and exit 2."""
-    print(f"{PROG}: {_on_one_line(message)}", file=sys.stderr)
+    if sys.stderr is not None:  # closed before the start; print() would write to stdout instead
+        print(f"{PROG}: {_on_one_line(message)}", file=sys.stderr)
     sys.exit(2)
 
 
