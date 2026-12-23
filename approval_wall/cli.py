@@ -1,70 +1,104 @@
 """The command line: check a text file, or render a card from JSON."""
+
 from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import sys
+from bisect import bisect_left
+from collections.abc import Sequence
 from dataclasses import fields
-from typing import List, Optional, Tuple
+from typing import Any, NamedTuple, NoReturn
 
-from . import __version__
 from .card import LIMIT, Card, Refused
-from .text import NOTICE_WORDS, REPLY_WORDS, has_marker, hidden_refusal, skeleton, starts_header
+from .characters import hidden_refusal, marked
+from .text import HEADER, MARKER, NOTICE_WORDS, REPLY_WORDS, skeleton
+from .version import __version__
 
 PROG = "approval-wall"
-CARD_FIELDS = [f.name for f in fields(Card)]
+CARD_FIELDS = [field.name for field in fields(Card)]
 REQUIRED = ("id", "expires", "body")
 
 
 class UsageError(Exception):
-    """Something the command was given cannot be read: exit 2."""
+    """Something the command was given cannot be read, or its output cannot be written: exit 2."""
 
 
-def findings(text: str) -> List[Tuple[int, str]]:
-    """(line number, refusal) for every finding in a text, sorted by line.
+class Finding(NamedTuple):
+    """One reason a text is refused, and the line it is on."""
 
-    Hidden characters, header lines and comment markers are found line by
-    line. The reply words and the notice words are found on the skeleton of
-    the whole text, so a phrase broken across two lines is still caught; the
-    skeleton keeps every newline and adds none, so its line numbers are the
-    text's.
+    line: int
+    refusal: str
+
+
+def _on_one_line(text: str) -> str:
+    """Show a text that may hold a name from outside, so that it cannot end its line."""
+    return marked(text).replace("\n", r"\n")
+
+
+def findings(text: str) -> list[Finding]:
+    """List every finding in a text, sorted by line.
+
+    Hidden characters are looked for line by line and the protected shapes on the skeleton of the
+    whole text, so a phrase broken across two lines is still caught.
     """
-    found = []
-    for n, line in enumerate(text.split("\n"), 1):
-        why = hidden_refusal(line)
-        if why:
-            found.append((n, why))
-        if starts_header(line):
-            found.append((n, "a line starting with #"))
-        if has_marker(line):
-            found.append((n, "an HTML comment marker"))
-    shape = skeleton(text)
-    for rx, what in ((REPLY_WORDS, "a card's reply words"), (NOTICE_WORDS, "a protected phrase")):
-        for m in rx.finditer(shape):
-            found.append((shape.count("\n", 0, m.start()) + 1, "%s (%s)" % (what, " ".join(m.group(0).split()))))
-    return sorted(found, key=lambda f: f[0])
+    refusals = ((n, hidden_refusal(line)) for n, line in enumerate(text.split("\n"), 1))
+    found = [Finding(n, why) for n, why in refusals if why]
+
+    shape = skeleton(text)  # it keeps every newline and adds none, so its lines are the text's
+    ends = [newline.start() for newline in re.finditer("\n", shape)]
+    for pattern, name in (
+        (HEADER, "a line starting with #"),
+        (MARKER, "an HTML comment marker"),
+        (REPLY_WORDS, "a card's reply words ({})"),
+        (NOTICE_WORDS, "a protected phrase ({})"),
+    ):
+        for match in pattern.finditer(shape):
+            line = bisect_left(ends, match.start()) + 1
+            found.append(Finding(line, name.format(" ".join(match.group().split()))))
+    return sorted(found, key=lambda finding: finding.line)
 
 
 def _read(path: str) -> str:
     try:
         # newline="" keeps a carriage return, which is a control character like any other.
-        with open(path, encoding="utf-8", newline="") as f:
-            return f.read()
-    except UnicodeDecodeError:
-        raise UsageError("%s is not UTF-8 text" % path)
-    except OSError as e:
-        raise UsageError("cannot read %s: %s" % (path, e.strerror or e))
+        with open(path, encoding="utf-8", newline="") as file:
+            return file.read()
+    except UnicodeDecodeError as error:
+        raise UsageError(f"{path} is not UTF-8 text") from error
+    except OSError as error:
+        raise UsageError(f"cannot read {path}: {error.strerror}") from error
+
+
+def _print(text: str) -> None:
+    """Print the output whole, or not at all when it cannot be encoded."""
+    try:
+        print(text, flush=True)
+    except (OSError, UnicodeEncodeError) as error:
+        # Python writes what is left in the buffer when it exits, and would fail again there.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        raise UsageError(f"cannot write the output: {error}") from error
 
 
 def check(path: str, as_json: bool) -> int:
+    """Print what is refused in a text file; return 1 if anything is, else 0."""
     found = findings(_read(path))
     if as_json:
-        print(json.dumps({"version": __version__, "file": path,
-                          "findings": [{"line": n, "refusal": why} for n, why in found]}, indent=2))
-    else:
-        for n, why in found:
-            print("%s:%d: %s" % (path, n, why))
+        listed = [finding._asdict() for finding in found]
+        _print(json.dumps({"version": __version__, "file": path, "findings": listed}, indent=2))
+    elif found:
+        _print("\n".join(f"{_on_one_line(path)}:{n}: {why}" for n, why in found))
     return 1 if found else 0
+
+
+def _once_each(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Build a JSON object, refusing a repeated field: programs disagree on which one counts."""
+    values = dict(pairs)
+    if len(values) < len(pairs):
+        raise ValueError("a field is given twice")
+    return values
 
 
 def _right_type(key: str, value: object) -> bool:
@@ -73,37 +107,44 @@ def _right_type(key: str, value: object) -> bool:
     return isinstance(value, str)
 
 
-def load_card(path: str) -> Card:
+def _read_object(path: str) -> dict[str, Any]:
     try:
-        data = json.loads(_read(path))
-    except json.JSONDecodeError as e:
-        raise UsageError("%s is not valid JSON: %s" % (path, e))
+        data = json.loads(_read(path), object_pairs_hook=_once_each)
+    except (ValueError, RecursionError) as error:
+        raise UsageError(f"{path} is not valid JSON: {error}") from error
     if not isinstance(data, dict):
-        raise UsageError("%s must hold one JSON object" % path)
-    unknown = sorted(set(data) - set(CARD_FIELDS))
+        raise UsageError(f"{path} must hold one JSON object")
+    return data
+
+
+def load_card(path: str) -> Card:
+    """Read a card from a file that holds one JSON object of the card's fields."""
+    data = _read_object(path)
+    unknown = sorted(data.keys() - set(CARD_FIELDS))
     if unknown:
-        raise UsageError("%s has unknown fields: %s (known: %s)" % (path, ", ".join(unknown), ", ".join(CARD_FIELDS)))
-    missing = [k for k in REQUIRED if k not in data]
+        known = ", ".join(CARD_FIELDS)
+        raise UsageError(f"{path} has unknown fields: {', '.join(unknown)} (known: {known})")
+    missing = [key for key in REQUIRED if key not in data]
     if missing:
-        raise UsageError("%s is missing: %s" % (path, ", ".join(missing)))
-    wrong = [k for k, v in data.items() if not _right_type(k, v)]
+        raise UsageError(f"{path} is missing: {', '.join(missing)}")
+    wrong = sorted(key for key, value in data.items() if not _right_type(key, value))
     if wrong:
-        raise UsageError("%s: wrong type for %s (width is a whole number, the rest are strings)"
-                         % (path, ", ".join(sorted(wrong))))
+        types = "width is a whole number, the rest are strings"
+        raise UsageError(f"{path}: wrong type for {', '.join(wrong)} ({types})")
     return Card(**data)
 
 
 def render(path: str, limit: int) -> int:
+    """Print the card a JSON file describes; return 1 if it is refused, else 0."""
     card = load_card(path)
     try:
         pieces = card.render(limit)
-    except Refused as e:
-        print("%s: %s" % (path, e))
+    except Refused as error:
+        _print(f"{_on_one_line(path)}: {error}")
         return 1
-    for i, piece in enumerate(pieces, 1):
-        if len(pieces) > 1:
-            print("[piece %d of %d]" % (i, len(pieces)))
-        print(piece)
+    if len(pieces) > 1:
+        pieces = [f"[piece {n} of {len(pieces)}]\n{piece}" for n, piece in enumerate(pieces, 1)]
+    _print("\n".join(pieces))
     return 0
 
 
@@ -111,41 +152,61 @@ def _limit(value: str) -> int:
     try:
         number = int(value)
     except ValueError:
-        raise argparse.ArgumentTypeError("not a whole number: %r" % value)
+        raise argparse.ArgumentTypeError(f"not a whole number: {value!r}") from None
     if number < 1:
-        raise argparse.ArgumentTypeError("must be 1 or more: %r" % value)
+        raise argparse.ArgumentTypeError(f"must be 1 or more: {value!r}")
     return number
 
 
+def _stop(message: str) -> NoReturn:
+    """Say in one line on stderr why there is no verdict, and exit 2."""
+    print(f"{PROG}: {_on_one_line(message)}", file=sys.stderr)
+    sys.exit(2)
+
+
 class _Parser(argparse.ArgumentParser):
-    def error(self, message: str) -> None:   # one line on stderr, exit 2
-        self.exit(2, "%s: %s (see --help)\n" % (PROG, message))
+    def error(self, message: str) -> NoReturn:
+        """Report bad usage as every other error is reported."""
+        _stop(f"{message} (see --help)")
 
 
-def parse_args(argv: List[str]) -> argparse.Namespace:
-    parser = _Parser(prog=PROG, description="Refuse text that could forge an approval card, "
-                                            "and render cards whose frame no body can imitate.")
-    parser.add_argument("--version", action="version", version="%(prog)s " + __version__)
-    commands = parser.add_subparsers(dest="command", metavar="{check,render}", parser_class=_Parser)
-    commands.required = True
-    c = commands.add_parser("check", help="refuse hidden characters and protected shapes in a text file")
-    c.add_argument("file")
-    c.add_argument("--json", action="store_true", help="print the findings as JSON")
-    r = commands.add_parser("render", help="print the card a JSON object describes")
-    r.add_argument("file")
-    r.add_argument("--limit", type=_limit, default=LIMIT,
-                   help="UTF-16 units per piece (default: %(default)d)")
+def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
+    """Read the command line; None means the arguments of this process."""
+    description = (
+        "Refuse text that could forge an approval card, "
+        "and render cards whose frame no body can imitate."
+    )
+    parser = _Parser(prog=PROG, description=description)
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    commands = parser.add_subparsers(
+        dest="command", metavar="{check,render}", required=True, parser_class=_Parser
+    )
+    checking = commands.add_parser(
+        "check", help="refuse hidden characters and protected shapes in a text file"
+    )
+    checking.add_argument("file")
+    checking.add_argument("--json", action="store_true", help="print the findings as JSON")
+    rendering = commands.add_parser("render", help="print the card a JSON object describes")
+    rendering.add_argument("file")
+    rendering.add_argument(
+        "--limit", type=_limit, default=LIMIT, help="UTF-16 units per piece (default: %(default)d)"
+    )
     return parser.parse_args(argv)
 
 
-def main(argv: Optional[List[str]] = None) -> None:
-    args = parse_args(sys.argv[1:] if argv is None else argv)
+def _run(args: argparse.Namespace) -> int:
+    if args.command == "check":
+        return check(args.file, args.json)
+    return render(args.file, args.limit)
+
+
+def main(argv: Sequence[str] | None = None) -> NoReturn:
+    """Run the command line, then exit 0 (clean), 1 (refused) or 2 (no verdict)."""
+    args = parse_args(argv)
     try:
-        code = check(args.file, args.json) if args.command == "check" else render(args.file, args.limit)
-    except UsageError as e:
-        print("%s: %s" % (PROG, e), file=sys.stderr)
-        sys.exit(2)
-    except Exception as e:   # a bug must still end in one line and exit 2, never a traceback
-        print("%s: internal error: %s: %s" % (PROG, type(e).__name__, e), file=sys.stderr)
-        sys.exit(2)
+        code = _run(args)
+    except UsageError as error:
+        _stop(str(error))
+    except Exception as error:  # a bug must still end in one line and exit 2, never a traceback
+        _stop(f"internal error: {type(error).__name__}: {error}")
     sys.exit(code)

@@ -10,7 +10,7 @@ You will get a reply within two business days. A confirmed bypass earns a named 
 
 ## The trust assumption
 
-Model text must reach the notes file only through `Entry.text`. Anything that writes the file directly can forge a complete entry with its own key, and the grammar cannot tell it from a real one. A forged entry written that way is outside what this package can catch.
+Model text must reach the notes file only through `Entry.text`. Anything that writes the file directly can forge a complete entry with its own key, and the grammar cannot tell it from a real one. A forged entry written that way is outside what this package can catch. So is one written into a file whose last entry was cut off by a crash; the README's limitations say how to check for that before appending.
 
 ## In scope
 

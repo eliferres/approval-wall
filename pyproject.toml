@@ -21,5 +21,8 @@ approval-wall = "approval_wall:main"
 [tool.setuptools]
 packages = ["approval_wall"]
 
+[tool.setuptools.package-data]
+approval_wall = ["py.typed"]
+
 [tool.setuptools.dynamic]
-version = { attr = "approval_wall.__version__" }
+version = { attr = "approval_wall.version.__version__" }
