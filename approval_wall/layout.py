@@ -119,8 +119,12 @@ def gutter_rows(body: str, width: int, limit: int) -> Iterator[str]:
 
     A row takes at most width columns and limit units, the gutter's own included.
     """
+    room = min(width - columns(GUTTER), limit - units(GUTTER))
     for line in body.split("\n"):
-        yield from wrapped(line, GUTTER, width, limit)
+        if line.isascii() and len(line) <= room and not SPACE_RUN.search(line):
+            yield GUTTER + line  # most lines are short and plain, and need no measuring
+        else:
+            yield from wrapped(line, GUTTER, width, limit)
 
 
 def pack(blocks: Iterable[str], limit: int) -> list[str]:
