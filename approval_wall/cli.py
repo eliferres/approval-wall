@@ -177,7 +177,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     """Read the command line; None means the arguments of this process."""
     description = (
         "Refuse text that could forge an approval card, "
-        "and render cards whose frame no body can imitate."
+        "and render cards with every row of the body behind a bar."
     )
     parser = _Parser(prog=PROG, description=description)
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")

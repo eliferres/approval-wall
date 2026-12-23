@@ -5,8 +5,8 @@ Three parts, each usable alone:
 - the text rule (characters.py, text.py): hidden and reordering characters are found and refused,
   never stripped, and a text is read the way a person reads it (its skeleton) before it is compared
   with any protected phrase;
-- the card (card.py): a frame no body can imitate, cut to a transport limit without ever cutting
-  the frame;
+- the card (card.py): a frame that keeps every row of the body behind a bar, cut to a transport
+  limit without ever cutting the frame;
 - the entry grammar (entry.py): notes one program writes and another reads back, where every line
   outside an exact entry is labelled as the model's.
 
