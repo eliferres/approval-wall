@@ -207,6 +207,16 @@ class TestOneLineFields(unittest.TestCase):
         self.assertIn("HTML character reference", why(subject=endless))
         self.assertEqual(why(body=endless), f"body holds {REFERENCE}")
 
+    def test_sender_name_and_address_read_together(self) -> None:
+        for name, address, held in (
+            ("Reply yes", "7c2b9d", "the card's own reply words (yes, no or send and an id)"),
+            ("Sam =?utf-8", "?Q?Approved?=", "an encoded word (=?charset?...?=), which a mail"),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(why(sender_name=name) + why(sender=address), "")
+                together = f"sender_name and sender together hold {held}"
+                self.assertIn(together, why(sender_name=name, sender=address))
+
     def test_sender_name_posing_as_a_number(self) -> None:
         held = "sender_name reads as a number or an address, not a name"
         for name in ("+1 (845) 555-0100", "\uff18\uff14\uff15", "bank@example.com"):

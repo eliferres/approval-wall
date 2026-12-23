@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, fields
 
-from .fields import body_refusal, one_line_refusal
+from .fields import body_refusal, line_refusal, one_line_refusal
 from .layout import columns, gutter_rows, pack, units
 
 RULE = chr(0x2014) * 4  # four em dashes
@@ -61,6 +61,7 @@ class Card:
         return (
             self._type_refusal()
             or self._field_refusal()
+            or self._origin_refusal()
             or self._footer_refusal()
             or body_refusal(self.body)
         )
@@ -82,6 +83,11 @@ class Card:
             return "title and expires must not be empty"
         refusals = (one_line_refusal(key, getattr(self, key)) for key in ONE_LINE)
         return next(filter(None, refusals), None)
+
+    def _origin_refusal(self) -> str | None:
+        """Check the From line as it is shown: its two fields can say together what neither does."""
+        held = line_refusal(self._origin())
+        return f"sender_name and sender together hold {held}" if held else None
 
     def _footer_refusal(self) -> str | None:
         """Refuse a footer line that would wrap.

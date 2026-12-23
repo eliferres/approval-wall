@@ -77,6 +77,11 @@ def _first(checks: tuple[Check, ...], text: str) -> str | None:
     return next(filter(None, (check(text) for check in checks)), None)
 
 
+def line_refusal(line: str) -> str | None:
+    """Name what a line of the card holds that no one-line field may, or return None."""
+    return _first(_ONE_LINE_CHECKS, line)
+
+
 def _is_a_name(value: str) -> bool:
     shape = skeleton(value)
     return "@" not in shape and any(map(str.isalpha, shape))
@@ -86,7 +91,7 @@ def one_line_refusal(key: str, value: str) -> str | None:
     """Say why a one-line field is refused, or return None. The card leaves an empty field out."""
     if not value:
         return None
-    held = _first(_ONE_LINE_CHECKS, value)
+    held = line_refusal(value)
     if held:
         return f"{key} holds {held}"
     if key in NAMES and not _is_a_name(value):

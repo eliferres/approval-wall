@@ -89,6 +89,7 @@ class TestOrdinaryText(unittest.TestCase):
         for name in ("Dana Reyes", "J.", "3M", "\u05d3\u05e0\u05d4", "\u5f20\u4f1f", "O'Neil & Co"):
             with self.subTest(name=ascii(name)):
                 self.assertEqual(why(sender_name=name, author=name), "")
+                self.assertEqual(why(sender_name=name, sender="dana@example.com"), "")
 
 
 if __name__ == "__main__":
