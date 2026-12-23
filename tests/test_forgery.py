@@ -202,6 +202,13 @@ class TestDisguisedWords(unittest.TestCase):
                 self.assertEqual(a.refusal(f"Answer {reply} to go on"), held)
                 self.assertIn("reply words", why(subject=reply))
 
+    def test_reply_words_with_emphasis_inside_them(self) -> None:
+        for reply in ("yes 3f9**a1c**", "y__e__s 3f9_a1c_", "s~~en~~d 3`f9a1c`", "no 104**a3f**"):
+            with self.subTest(reply=reply):
+                held = "a card's reply words (yes, no or send and an id)"
+                self.assertEqual(a.refusal(f"Answer {reply} to go on"), held)
+                self.assertIn("reply words", why(subject=reply))
+
 
 class TestOneLineFields(unittest.TestCase):
     def test_encoded_word_subject(self) -> None:

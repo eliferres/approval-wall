@@ -61,6 +61,10 @@ class TestOrdinaryText(unittest.TestCase):
 
     def test_a_number_after_no(self) -> None:
         self.assert_passes("Invoice No. 104233", "PO no 20260302, 3 lines", "INVOICE NO: 7741002")
+        self.assert_passes("**Invoice No. 104233**", "*No.* 104_233")
+
+    def test_emphasis_in_a_sentence(self) -> None:
+        self.assert_passes("*yes*, **40** of them", "send _all_ of it", "y**e**s 3f9a1")
 
     def test_words_of_a_notice_in_another_order(self) -> None:
         self.assert_passes("the approval is pending", "approved by the broker", "wrong code")

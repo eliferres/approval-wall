@@ -59,11 +59,15 @@ NOTICE_WORDS = re.compile(
     r"|approved\s+on\s+a\s+plain\s+yes|broker\s+approval|wrong\s+codes"
     r"|sends\s+(?:and\s+approvals\s+)?locked"
 )
-# The words a person replies with on an approval card, and an id. Underscores around them do not
-# help: a markdown display drops the ones in _yes 3f9a1c_ and shows the reply. "No." before plain
-# digits numbers an invoice; it passes, since a reply of "no" can at worst drop a card.
+# The words a person replies with on an approval card, and an id. Emphasis marks in or around them
+# do not help: a markdown display drops the ones in _y**e**s 3f9`a1c`_ and shows the reply. "No."
+# before plain digits numbers an invoice; it passes, since a reply of "no" can at worst drop a card.
+_EMPHASIS = r"[*_~`]*"
+_YES, _NO, _SEND = (_EMPHASIS.join(word) for word in ("yes", "no", "send"))
+_PLAIN_DIGITS = rf"(?:[0-9]{_EMPHASIS})+(?![\w*~`])"
 REPLY_WORDS = re.compile(
-    r"(?<!\w)_*(?:yes|no(?![\W_]+[0-9]+\b)|send)(?=_*\W)[\W_]+[0-9a-f]{6,}(?!_*[^\W_])"
+    rf"(?<!\w)_*(?:{_YES}|{_NO}(?![\W_]+{_PLAIN_DIGITS})|{_SEND})(?=_*\W)"
+    rf"[\W_]+(?:[0-9a-f]{_EMPHASIS}){{6,}}(?!_*[^\W_])"
 )
 
 Phrase = Union[str, "re.Pattern[str]"]
